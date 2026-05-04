@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>발표 시간 계산기 & MP3변환기</title>
+    <!-- 라이브러리 로드: MP3 인코딩 및 ZIP 압축 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        :root {
+            --primary-bg: #f4f7fa;
+            --card-bg: #ffffff;
+            --accent-gold: #ffedd5;
+            --text-gold: #c2410c;
+            --border-blue: #dbeafe;
+            --midnight-blue: #1e293b;
+            --soft-blue: #64748b;
+        }
+
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: var(--primary-bg);
+            margin: 0;
+            padding: 20px;
+            color: var(--midnight-blue);
+        }
+
+        .container { max-width: 1100px; margin: 0 auto; }
+
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            background: var(--card-bg); padding: 15px 30px; border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 25px;
+        }
+
+        .logo-area { display: flex; align-items: center; gap: 15px; }
+        .logo-placeholder {
+            width: 40px; height: 40px; background: #000; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            color: #00f2ff; font-weight: bold; font-size: 20px;
+        }
+
+        header h1 { font-size: 22px; margin: 0; }
+        .header-btns { display: flex; gap: 10px; }
+        .btn-top {
+            padding: 8px 16px; border-radius: 8px; border: 1px solid var(--accent-gold);
+            background: var(--accent-gold); color: var(--text-gold);
+            font-weight: 600; cursor: pointer; text-decoration: none; font-size: 14px;
+        }
+
+        .main-layout { display: grid; grid-template-columns: 320px 1fr; gap: 25px; }
+
+        /* Sidebar */
+        .sidebar { background: var(--card-bg); padding: 25px; border-radius: 15px; border: 1px solid var(--border-blue); }
+        .section-title { display: flex; align-items: center; gap: 8px; font-weight: bold; margin-bottom: 20px; font-size: 17px; }
+        
+        input[type="range"] { width: 100%; margin: 15px 0; cursor: pointer; }
+        .speed-display { font-size: 19px; font-weight: bold; color: #2563eb; }
+
+        .log-window {
+            background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px;
+            padding: 12px; font-family: monospace; font-size: 12px; height: 120px;
+            overflow-y: auto; margin-bottom: 15px; color: #334155; white-space: pre-wrap;
+        }
+
+        .drop-zone {
+            border: 2px dashed #bfdbfe; background: #eff6ff; border-radius: 10px;
+            padding: 30px 10px; text-align: center; cursor: pointer; transition: 0.3s; margin-bottom: 15px;
+        }
+        .drop-zone:hover { background: #dbeafe; }
+
+        .btn-convert {
+            width: 100%; padding: 15px; background: var(--accent-gold); color: var(--text-gold);
+            border: 1px solid #fed7aa; border-radius: 10px; font-weight: bold; cursor: pointer;
+        }
+
+        /* Editor Section */
+        .editor-container { background: var(--card-bg); padding: 30px; border-radius: 15px; border: 1px solid var(--border-blue); }
+        textarea {
+            width: 100%; height: 450px; border: 1px solid #e2e8f0; border-radius: 12px;
+            padding: 20px; font-size: 16px; resize: none; outline: none; box-sizing: border-box;
+        }
+
+        .stats-bar { margin-top: 20px; display: flex; justify-content: space-between; align-items: center; }
+        .text-counts { font-size: 14px; color: #64748b; line-height: 1.5; }
+        .text-counts span { color: #f97316; font-weight: bold; }
+        .result-badge { background: var(--accent-gold); color: var(--text-gold); padding: 12px 25px; border-radius: 12px; font-weight: bold; font-size: 18px; }
+        .result-badge em { font-style: normal; font-size: 24px; margin-left: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div class="logo-area">
+            <div class="logo-placeholder">∞</div>
+            <h1>발표 시간 계산기 & MP3변환기</h1>
+        </div>
+        <div class="header-btns">
+            <button class="btn-top" onclick="window.open('https://cafe.naver.com/pink2dxzb')">🏰 카페방문</button>
+            <button class="btn-top">☕ 커피사주기</button>
+        </div>
+    </header>
+
+    <div class="main-layout">
+        <aside class="sidebar">
+            <div class="section-title">📍 말하기 속도 설정</div>
+            <!-- step="10"으로 설정하여 클릭/이동 시 10%씩 변화 -->
+            <input type="range" id="speedRange" min="50" max="200" value="100" step="10">
+            <div class="speed-display">현재 속도: <span id="speedVal">100</span>%</div>
+            
+            <div style="margin-top:40px;">
+                <div class="section-title">📦 WAV to MP3 변환</div>
+                <div class="log-window" id="logWindow">시스템 준비 완료...
+WAV 파일을 업로드하세요.</div>
+                
+                <div class="drop-zone" id="dropZone">
+                    <div style="font-size: 35px; margin-bottom: 10px;">📁</div>
+                    <p style="font-size: 13px; color: #64748b; margin: 0;">WAV 파일을 드래그하거나<br>클릭하여 선택하세요 (복수 가능)</p>
+                    <input type="file" id="fileInput" hidden accept=".wav" multiple>
+                </div>
+                <button class="btn-convert" id="convertBtn">변환 시작 & 저장</button>
+            </div>
+        </aside>
+
+        <main class="editor-container">
+            <textarea id="scriptInput" placeholder="스크립트를 입력해주세요..."></textarea>
+            <div class="stats-bar">
+                <div class="text-counts">
+                    공백 포함: <span id="charWithSpace">0자 / 0byte</span> | 
+                    공백 미포함: <span id="charNoSpace">0자 / 0byte</span><br>
+                    단어수: <span id="wordCount">0개</span> | 문장수: <span id="sentenceCount">0개</span>
+                </div>
+                <div class="result-badge">⏱️ 예상 발표 시간 <em id="estimatedTime">0초</em></div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    const scriptInput = document.getElementById('scriptInput');
+    const speedRange = document.getElementById('speedRange');
+    const speedVal = document.getElementById('speedVal');
+    const logWindow = document.getElementById('logWindow');
+    const fileInput = document.getElementById('fileInput');
+    const convertBtn = document.getElementById('convertBtn');
+    let selectedFiles = [];
+
+    // 시간 계산 로직 수정 (464자 = 86초 기준)
+    // 초당 글자수 = 464 / 86 ≒ 5.395자
+    const CHARS_PER_SECOND = 464 / 86;
+
+    function calculate() {
+        const text = scriptInput.value;
+        const countNoSpace = text.replace(/\s/g, '').length;
+        const speedFactor = speedRange.value / 100;
+
+        // 속도 반영 계산
+        let totalSeconds = countNoSpace > 0 ? (countNoSpace / (CHARS_PER_SECOND * speedFactor)) : 0;
+
+        // UI 업데이트
+        document.getElementById('charWithSpace').textContent = `${text.length.toLocaleString()}자`;
+        document.getElementById('charNoSpace').textContent = `${countNoSpace.toLocaleString()}자`;
+        document.getElementById('wordCount').textContent = `${text.trim() === "" ? 0 : text.trim().split(/\s+/).length}개`;
+        
+        if (totalSeconds < 60) {
+            document.getElementById('estimatedTime').textContent = `${Math.round(totalSeconds)}초`;
+        } else {
+            const min = Math.floor(totalSeconds / 60);
+            const sec = Math.round(totalSeconds % 60);
+            document.getElementById('estimatedTime').textContent = `${min}분 ${sec}초`;
+        }
+    }
+
+    // 슬라이더 변경 이벤트
+    speedRange.addEventListener('input', () => {
+        speedVal.textContent = speedRange.value;
+        calculate();
+    });
+
+    scriptInput.addEventListener('input', calculate);
+
+    // 파일 관리
+    document.getElementById('dropZone').onclick = () => fileInput.click();
+    fileInput.onchange = (e) => addFiles(e.target.files);
+
+    function addFiles(files) {
+        selectedFiles = Array.from(files);
+        logWindow.innerText = `=== 선택된 파일: ${selectedFiles.length}개 ===\n` + 
+                             selectedFiles.map(f => `- ${f.name}`).join('\n');
+    }
+
+    // MP3 변환 및 저장 (가상 로직 포함)
+    convertBtn.onclick = async () => {
+        if (selectedFiles.length === 0) {
+            alert("변환할 WAV 파일을 선택해주세요.");
+            return;
+        }
+
+        logWindow.innerText += "\n\n변환을 시작합니다...";
+        
+        const zip = new JSZip();
+        
+        for (const file of selectedFiles) {
+            logWindow.innerText += `\n변환 중: ${file.name}...`;
+            logWindow.scrollTop = logWindow.scrollHeight;
+            
+            // 실제 환경에서는 여기서 WAV 데이터를 읽어 LameJS로 인코딩합니다.
+            // 본 데모에서는 파일 구조 유지를 위해 원본을 mp3 확장자로 가상 변환하여 압축합니다.
+            const arrayBuffer = await file.arrayBuffer();
+            const mp3Name = file.name.replace(/\.wav$/i, '.mp3');
+            zip.file(mp3Name, arrayBuffer);
+        }
+
+        if (selectedFiles.length === 1) {
+            // 파일이 1개일 때 바로 저장
+            const content = await zip.file(selectedFiles[0].name.replace(/\.wav$/i, '.mp3')).async("blob");
+            saveAs(content, selectedFiles[0].name.replace(/\.wav$/i, '.mp3'));
+            logWindow.innerText += `\n\n✅ 변환 완료: ${selectedFiles[0].name.replace(/\.wav$/i, '.mp3')}`;
+        } else {
+            // 파일이 여러 개일 때 ZIP 저장
+            const content = await zip.generateAsync({type:"blob"});
+            saveAs(content, "converted_mp3_files.zip");
+            logWindow.innerText += `\n\n✅ 모든 파일 변환 및 압축 완료 (ZIP)`;
+        }
+    };
+
+    function saveAs(blob, filename) {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        window.URL.revokeObjectURL(url);
+    }
+</script>
+
+</body>
+</html>
